@@ -48,28 +48,30 @@ included in this workflow.
 3. Enter a new version, for example `v4.20.4-jmblab.1` for this upstream base.
 4. Run the workflow. It validates the upstream base tag and rejects an existing
    fork tag, runs API checks, builds the embedded console and Linux binaries,
-   builds/tests Login UI, and publishes both multi-architecture images.
-5. After both images are published, it creates the Git tag and a GitHub
-   prerelease with Linux archives, the Login archive, checksums, and image digests.
+   builds Login UI for both paths, runs the root variant's unit tests, and
+   publishes all three multi-architecture images.
+5. After publication, it creates the Git tag and a GitHub prerelease with
+   Linux archives, the root Login archive, checksums, and image digests.
 
 Images are:
 
 ```text
-ghcr.io/jmblab/zitadel:v4.20.4-jmblab.1
-ghcr.io/jmblab/zitadel-login:v4.20.4-jmblab.1
+ghcr.io/jmblab/zitadel:<version>
+ghcr.io/jmblab/zitadel-login:<version>
+ghcr.io/jmblab/zitadel-login-subpath:<version>
 ```
 
-Both support `linux/amd64` and `linux/arm64`. The build does not publish FIPS,
+All three support `linux/amd64` and `linux/arm64`. The build does not publish FIPS,
 debug, or `latest` images. Use a version tag or the release's digest in deployment
-configuration. The matching Login image includes the JMBLab customizations below
-and is built to run at `/` on its own domain.
+configuration. Use `zitadel-login` for `/` on a separate domain and
+`zitadel-login-subpath` for `/login` on a shared domain.
 
 GHCR packages are initially private. After the first publication, set each
 package's visibility to public for anonymous pulls, or keep them private and
 configure registry credentials (`read:packages`) on the deployment host / cluster.
 Check package Actions access if a package with the same name already exists.
 
-Publication is not atomic across the two images and GitHub Releases. A failed
+Publication is not atomic across the images and GitHub Releases. A failed
 run can leave an image without a release. Inspect the failed job before retrying;
 once a fork tag exists, use a new fork version. Deploy only a completed release,
 preferably pinned to its recorded digest.
@@ -271,9 +273,12 @@ host and protocol in trusted reverse-proxy headers.
 The image's readiness endpoint is `/ready`. `NEXT_PUBLIC_BASE_PATH` is empty at
 build time; changing it on an already built container cannot relocate Next.js
 assets or routes. Local builds use the same root default in `apps/login/.env`.
-To deliberately build a subpath variant, set `NEXT_PUBLIC_BASE_PATH=/ui/v2/login`
-for the Nx build and pass the identical Docker build argument. Nx includes this
-variable in its build cache key. The standard **Fork release** always builds `/`.
+
+### Login under /login
+
+**Fork release** also builds `zitadel-login-subpath` with
+`NEXT_PUBLIC_BASE_PATH=/login` for both Nx and Docker. Its readiness endpoint is
+`/login/ready`. Set the Login V2 public base URI to `https://auth.example.com/login/`.
 
 ### Organization links
 
